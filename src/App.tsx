@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import Layout from './components/Layout'
+import CreditRulesPage from './pages/CreditRulesPage'
 import GiftcardsPage from './pages/GiftcardsPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/home" element={<HomePage />} />
         <Route path="/giftcards" element={<GiftcardsPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/credit-rules" element={<CreditRulesPage />} />
         <Route path="/referrals/dashboard" element={<ReferralsDashboardPage />} />
         <Route path="/referrals/list" element={<ReferralsListPage />} />
         <Route path="/referrals/rewards" element={<RewardsPage />} />

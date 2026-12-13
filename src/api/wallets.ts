@@ -1,8 +1,11 @@
+import { DEFAULT_CURRENCY, normalizeCurrency, type Currency } from '../lib/currency'
 import { num } from '../lib/num'
 import { request } from './http'
 import type {
   BalanceBreakdown,
   BulkPromotionalCreditsResult,
+  CreditRule,
+  CreditRuleUpdate,
   PromotionalSegment,
   Wallet,
   WalletCreditType,
@@ -17,6 +20,7 @@ export const mapWallet = (j: any): Wallet => ({
   userId: j.userId ?? j.user?.id ?? '',
   userName: j.user?.name ?? undefined,
   userLastname: j.user?.lastname ?? undefined,
+  currency: normalizeCurrency(j.currency),
 })
 
 // POST /wallets/admin/deposits/by-external-id
@@ -27,6 +31,7 @@ export async function depositByExternalId(p: {
   isRefund: boolean
   description?: string
   expiresAt?: string
+  currency?: Currency
 }) {
   const j = await request<any>('/wallets/admin/deposits/by-external-id', {
     method: 'POST',
@@ -35,6 +40,7 @@ export async function depositByExternalId(p: {
       userId: p.userId,
       comment: p.comment,
       type: p.isRefund ? 'REFUND' : 'DEPOSIT',
+      currency: p.currency ?? DEFAULT_CURRENCY,
       ...(p.description ? { description: p.description } : {}),
       ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}),
     },
@@ -56,6 +62,7 @@ export async function withdrawByExternalId(p: {
   referenceType: string
   creditType: WalletCreditType
   description?: string
+  currency?: Currency
 }) {
   const j = await request<any>('/wallets/admin/withdraws/by-external-id', {
     method: 'POST',
@@ -65,13 +72,15 @@ export async function withdrawByExternalId(p: {
       referenceId: String(p.referenceId),
       referenceType: p.referenceType.toUpperCase(),
       creditType: p.creditType,
+      currency: p.currency ?? DEFAULT_CURRENCY,
       ...(p.description ? { description: p.description } : {}),
     },
     errors: {
       400: (b) => {
         const l = b.toLowerCase()
         if (l.includes('positive')) return 'El monto debe ser positivo.'
-        if (l.includes('insufficient')) return 'Fondos insuficientes.'
+        if (l.includes('insufficient')) return 'Fondos insuficientes en esa moneda.'
+        if (l.includes('currency')) return 'Moneda no soportada.'
         return `Solicitud inválida: ${b}`
       },
       404: 'Usuario o billetera no encontrada.',
@@ -84,14 +93,19 @@ export async function withdrawByExternalId(p: {
 export const getWalletById = async (walletId: string) =>
   mapWallet(await request<any>(`/wallets/admin/${walletId}`))
 
-// GET /wallets/admin/balance-breakdown/:externalUserId
-export async function getBalanceBreakdown(externalUserId: number): Promise<BalanceBreakdown> {
+// GET /wallets/admin/balance-breakdown/:externalUserId?currency=
+export async function getBalanceBreakdown(
+  externalUserId: number,
+  currency: Currency = DEFAULT_CURRENCY,
+): Promise<BalanceBreakdown> {
   const j = await request<any>(`/wallets/admin/balance-breakdown/${externalUserId}`, {
+    query: { currency },
     errors: { 404: 'Usuario no encontrado.' },
   })
   const b = j.breakdown ?? {}
   const d = j.details ?? {}
   return {
+    currency: normalizeCurrency(j.currency ?? currency),
     total: num(j.total),
     giftcard: num(b.giftcard),
     credit: num(b.credit),
@@ -113,6 +127,7 @@ export const assignBulkPromotionalCredits = (p: {
   description?: string
   segmentId?: string
   userIds?: number[]
+  currency?: Currency
 }) =>
   request<BulkPromotionalCreditsResult>('/wallets/admin/promotional-credits/assign-bulk', {
     method: 'POST',
@@ -120,6 +135,7 @@ export const assignBulkPromotionalCredits = (p: {
       amount: p.amount,
       expiresAt: p.expiresAt,
       campaignName: p.campaignName,
+      currency: p.currency ?? DEFAULT_CURRENCY,
       ...(p.description ? { description: p.description } : {}),
       ...(p.segmentId ? { segmentId: p.segmentId } : {}),
       ...(p.userIds ? { userIds: p.userIds } : {}),
@@ -129,3 +145,37 @@ export const assignBulkPromotionalCredits = (p: {
 // GET /wallets/admin/promotional-segments
 export const getPromotionalSegments = () =>
   request<PromotionalSegment[]>('/wallets/admin/promotional-segments')
+
+const mapCreditRule = (j: any): CreditRule => ({
+  id: j.id ?? null,
+  currency: normalizeCurrency(j.currency),
+  countryCode: j.countryCode ?? j.country_code ?? null,
+  welcomeAmount: num(j.welcomeAmount ?? j.welcome_amount),
+  welcomeExpirationDays: num(j.welcomeExpirationDays ?? j.welcome_expiration_days),
+  loyaltyAmount: num(j.loyaltyAmount ?? j.loyalty_amount),
+  loyaltyEveryBookings: num(j.loyaltyEveryBookings ?? j.loyalty_every_bookings),
+  loyaltyExpirationDays: num(j.loyaltyExpirationDays ?? j.loyalty_expiration_days),
+  isActive: !!(j.isActive ?? j.is_active),
+  createdAt: j.createdAt ?? j.created_at ?? null,
+  updatedAt: j.updatedAt ?? j.updated_at ?? null,
+})
+
+// GET /wallets/admin/credit-rules
+export async function getCreditRules(): Promise<CreditRule[]> {
+  const j = await request<any>('/wallets/admin/credit-rules')
+  const list: any[] = Array.isArray(j) ? j : (j?.data ?? [])
+  return list.map(mapCreditRule)
+}
+
+// PATCH /wallets/admin/credit-rules/:currency
+export const updateCreditRule = async (currency: string, u: CreditRuleUpdate) =>
+  mapCreditRule(
+    await request<any>(`/wallets/admin/credit-rules/${encodeURIComponent(currency)}`, {
+      method: 'PATCH',
+      body: u,
+      errors: {
+        400: 'Regla inválida. Revisa los valores.',
+        404: 'No existe una regla para esa moneda.',
+      },
+    }),
+  )

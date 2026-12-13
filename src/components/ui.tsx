@@ -1,4 +1,5 @@
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { CURRENCIES, currencyLabel, type Currency } from '../lib/currency'
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -255,4 +256,12 @@ export const FilterBar = ({ children, onApply, onClear }: { children: ReactNode;
       <Button type="button" variant="secondary" onClick={onClear}>Limpiar</Button>
     </div>
   </form>
+)
+
+export const CurrencySelect = ({ value, onChange, label = 'Moneda' }: { value: Currency; onChange: (c: Currency) => void; label?: string }) => (
+  <Field label={label}>
+    <Select value={value} onChange={(e) => onChange(e.target.value as Currency)}>
+      {CURRENCIES.map((c) => <option key={c} value={c}>{currencyLabel[c]}</option>)}
+    </Select>
+  </Field>
 )

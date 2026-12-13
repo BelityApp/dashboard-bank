@@ -1,5 +1,25 @@
-export const money = (n: number | null | undefined) =>
-  n == null ? '—' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'USD' }).format(n)
+import { normalizeCurrency } from './currency'
+
+const moneyFormats: Record<string, { locale: string; decimals: number }> = {
+  PEN: { locale: 'es-PE', decimals: 2 }, // S/ 10.00
+  COP: { locale: 'es-CO', decimals: 0 }, // $ 5.000
+}
+
+/** Monto con su moneda. Sin moneda (respuestas viejas) se asume PEN. */
+export const money = (n: number | null | undefined, currency?: string | null) => {
+  if (n == null) return '—'
+  const code = normalizeCurrency(currency)
+  const f = moneyFormats[code]
+  try {
+    return new Intl.NumberFormat(f?.locale ?? 'es', {
+      style: 'currency',
+      currency: code,
+      ...(f ? { minimumFractionDigits: f.decimals, maximumFractionDigits: f.decimals } : {}),
+    }).format(n)
+  } catch {
+    return `${code} ${n}`
+  }
+}
 
 export const dateTime = (s: string | null | undefined) =>
   s ? new Date(s).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '—'

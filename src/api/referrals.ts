@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, normalizeCurrency, type Currency } from '../lib/currency'
 import { num } from '../lib/num'
 import { request } from './http'
 import type {
@@ -29,9 +30,14 @@ const mapReferral = (j: any): Referral => ({
   updatedAt: j.updatedAt ?? null,
 })
 
-const mapReward = (j: any): Reward => ({ ...j, rewardValue: num(j.rewardValue) })
+const mapReward = (j: any): Reward => ({
+  ...j,
+  rewardValue: num(j.rewardValue),
+  currency: normalizeCurrency(j.currency),
+})
 const mapConfig = (j: any): ReferralConfig => ({
   ...j,
+  currency: normalizeCurrency(j.currency),
   referrerRewardValue: num(j.referrerRewardValue),
   referredRewardValue: num(j.referredRewardValue),
   maxRewardPerMonth: j.maxRewardPerMonth != null ? num(j.maxRewardPerMonth) : null,
@@ -95,14 +101,19 @@ export async function getUserStats(userId: number): Promise<UserReferralStats> {
   return { ...j, totalRewardsEarned: num(j.totalRewardsEarned) }
 }
 
-// GET /referrals/admin/config
-export const getReferralConfig = async () => mapConfig(await request<any>(`${B}/config`))
+// GET /referrals/admin/config?currency=
+export const getReferralConfig = async (currency: Currency = DEFAULT_CURRENCY) =>
+  mapConfig(await request<any>(`${B}/config`, { query: { currency } }))
 
-// PATCH /referrals/admin/config
-export const updateReferralConfig = async (u: ReferralConfigUpdate) =>
+// PATCH /referrals/admin/config?currency=
+export const updateReferralConfig = async (
+  u: ReferralConfigUpdate,
+  currency: Currency = DEFAULT_CURRENCY,
+) =>
   mapConfig(
     await request<any>(`${B}/config`, {
       method: 'PATCH',
+      query: { currency },
       body: u,
       errors: { 400: 'Configuración inválida. Revisa los valores.' },
     }),

@@ -41,7 +41,7 @@ export default function RewardsPage() {
               <tr key={r.id} className="hover:bg-slate-50">
                 <Td>#{r.userId}</Td>
                 <Td><Badge tone={r.rewardType === 'REFERRER_REWARD' ? 'purple' : 'blue'}>{r.rewardType === 'REFERRER_REWARD' ? 'Referidor' : 'Referido'}</Badge></Td>
-                <Td className="font-medium">{money(r.rewardValue)}</Td>
+                <Td className="font-medium">{money(r.rewardValue, r.currency)}</Td>
                 <Td><Badge tone={statusTone(r.status) as 'gray'}>{r.status}</Badge></Td>
                 <Td>#{r.referrerId}</Td><Td>#{r.referredId}</Td>
                 <Td>{dateTime(r.createdAt)}</Td><Td>{dateTime(r.appliedAt)}</Td><Td>{dateTime(r.expiresAt)}</Td>

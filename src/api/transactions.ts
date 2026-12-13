@@ -1,3 +1,4 @@
+import { normalizeCurrency } from '../lib/currency'
 import { num, numOrNull } from '../lib/num'
 import { request } from './http'
 import type { Paginated, Transaction, TransactionFilters, TransactionType } from './types'
@@ -35,6 +36,7 @@ const mapTx = (j: any): Transaction => {
           expiresAt: pc.expiresAt ?? null,
         }
       : null,
+    currency: normalizeCurrency(j.currency ?? j.wallet?.currency),
   }
 }
 

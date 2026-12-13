@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, normalizeCurrency, type Currency } from '../lib/currency'
 import { num } from '../lib/num'
 import { request } from './http'
 import { mapWallet } from './wallets'
@@ -14,6 +15,7 @@ const mapCode = (j: any): RedemptionCode => ({
   redeemedByExternalId: j.redeemedBy?.externalId != null ? Number(j.redeemedBy.externalId) : null,
   comment: j.comment ?? null,
   createdBy: j.createdBy ?? null,
+  currency: normalizeCurrency(j.currency),
 })
 
 // POST /redemption-codes/admin
@@ -22,19 +24,24 @@ export const createRedemptionCode = async (p: {
   code?: string
   expiresAt?: string
   comment?: string
+  currency?: Currency
 }) =>
   mapCode(
     await request<any>('/redemption-codes/admin', {
       method: 'POST',
       body: {
         value: p.value,
+        currency: p.currency ?? DEFAULT_CURRENCY,
         ...(p.code ? { code: p.code } : {}),
         ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}),
         ...(p.comment ? { comment: p.comment } : {}),
       },
       errors: {
         409: 'Este código ya existe. Prueba con otro.',
-        400: 'El código y/o monto son inválidos. Revisa los campos.',
+        400: (b) =>
+          b.toLowerCase().includes('currency')
+            ? 'Moneda no soportada.'
+            : 'El código y/o monto son inválidos. Revisa los campos.',
       },
     }),
   )

@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { createRedemptionCode, getRedemptionCodeById, redeemCodeByExternalId, searchRedemptionCodes } from '../api/redemptionCodes'
 import type { RedemptionCode, RedemptionCodeFilters } from '../api/types'
-import { Badge, Button, ErrorBox, Field, FilterBar, Input, Modal, PageHeader, Pagination, Select, Spinner, SuccessBox, Table, Td, Textarea } from '../components/ui'
+import { Badge, Button, CurrencySelect, ErrorBox, Field, FilterBar, Input, Modal, PageHeader, Pagination, Select, Spinner, SuccessBox, Table, Td, Textarea } from '../components/ui'
+import { DEFAULT_CURRENCY, type Currency } from '../lib/currency'
 import { dateTime, endOfDayIso, errMsg, money, startOfDayIso, toIso } from '../lib/format'
 
 type TriState = '' | 'true' | 'false'
@@ -74,7 +75,7 @@ export default function GiftcardsPage() {
             {q.data.data.map((c) => (
               <tr key={c.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setDetailId(c.id)}>
                 <Td className="font-mono">{c.code}</Td>
-                <Td>{money(c.value)}</Td>
+                <Td>{money(c.value, c.currency)}</Td>
                 <Td>{statusBadge(c)}</Td>
                 <Td>{dateTime(c.createdAt)}</Td>
                 <Td>{dateTime(c.expiresAt)}</Td>
@@ -102,20 +103,21 @@ function statusBadge(c: RedemptionCode) {
 }
 
 function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ value: '', code: '', expiresAt: '', comment: '' })
+  const [f, setF] = useState({ value: '', code: '', expiresAt: '', comment: '', currency: DEFAULT_CURRENCY as Currency })
   const m = useMutation({
-    mutationFn: () => createRedemptionCode({ value: Number(f.value), code: f.code || undefined, expiresAt: toIso(f.expiresAt), comment: f.comment || undefined }),
+    mutationFn: () => createRedemptionCode({ value: Number(f.value), code: f.code || undefined, expiresAt: toIso(f.expiresAt), comment: f.comment || undefined, currency: f.currency }),
     onSuccess: onDone,
   })
   return (
     <Modal title="Crear giftcard" onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate() }}>
+        <CurrencySelect value={f.currency} onChange={(currency) => setF({ ...f, currency })} />
         <Field label="Monto"><Input type="number" min="0.01" step="0.01" required value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></Field>
         <Field label="Código (opcional)" hint="Se genera automáticamente si se deja vacío"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
         <Field label="Expira (opcional)"><Input type="datetime-local" value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></Field>
         <Field label="Comentario (opcional)"><Textarea rows={2} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
         <ErrorBox error={m.error} />
-        {m.data && <SuccessBox>Giftcard creada: <b className="font-mono">{m.data.code}</b></SuccessBox>}
+        {m.data && <SuccessBox>Giftcard creada: <b className="font-mono">{m.data.code}</b> · {money(m.data.value, m.data.currency)}</SuccessBox>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cerrar</Button>
           <Button type="submit" disabled={m.isPending}>{m.isPending ? 'Creando…' : 'Crear'}</Button>
@@ -134,11 +136,11 @@ function RedeemDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
   return (
     <Modal title="Canjear giftcard" onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate() }}>
-        <Field label="Código"><Input required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
+        <Field label="Código" hint="Se abona en el monedero de la moneda del código"><Input required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
         <Field label="ID de usuario"><Input type="number" required value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })} /></Field>
         <Field label="Comentario (opcional)"><Textarea rows={2} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
         <ErrorBox error={m.error} />
-        {m.data && <SuccessBox>Canjeada. Nuevo saldo: <b>{money(m.data.balance)}</b></SuccessBox>}
+        {m.data && <SuccessBox>Canjeada. Nuevo saldo: <b>{money(m.data.balance, m.data.currency)}</b> ({m.data.currency})</SuccessBox>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cerrar</Button>
           <Button type="submit" disabled={m.isPending}>{m.isPending ? 'Canjeando…' : 'Canjear'}</Button>
@@ -155,7 +157,7 @@ function DetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
       {q.isLoading ? <Spinner /> : q.error ? <ErrorBox error={errMsg(q.error)} /> : q.data && (
         <dl className="grid grid-cols-3 gap-y-2 text-sm">
           {([
-            ['ID', q.data.id], ['Código', q.data.code], ['Valor', money(q.data.value)], ['Creada', dateTime(q.data.createdAt)],
+            ['ID', q.data.id], ['Código', q.data.code], ['Valor', money(q.data.value, q.data.currency)], ['Moneda', q.data.currency], ['Creada', dateTime(q.data.createdAt)],
             ['Expira', dateTime(q.data.expiresAt)], ['Canjeada', dateTime(q.data.redeemedAt)],
             ['Usuario', q.data.redeemedByExternalId ?? '—'], ['Creada por', q.data.createdBy ?? '—'], ['Comentario', q.data.comment ?? '—'],
           ] as [string, React.ReactNode][]).map(([k, v]) => (

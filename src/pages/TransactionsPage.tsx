@@ -4,7 +4,8 @@ import { getRecentBookings, searchBookings } from '../api/bookings'
 import type { Transaction, TransactionFilters, TransactionType, WalletCreditType } from '../api/types'
 import { assignBulkPromotionalCredits, depositByExternalId, getBalanceBreakdown, getPromotionalSegments, getWalletById, withdrawByExternalId } from '../api/wallets'
 import { getAllTransactions, getTransactionById, updatePromotionalCreditExpiration } from '../api/transactions'
-import { Button, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, StatCard, SuccessBox, Textarea } from '../components/ui'
+import { Button, CurrencySelect, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, StatCard, SuccessBox, Textarea } from '../components/ui'
+import { DEFAULT_CURRENCY, type Currency } from '../lib/currency'
 import { dateTime, endOfDayIso, money, startOfDayIso, toInt, toIso } from '../lib/format'
 
 const typeMeta: Record<TransactionType, { label: string; cls: string; down: boolean }> = {
@@ -192,7 +193,8 @@ export default function TransactionsPage() {
                             : <span className="text-slate-400">—</span>}
                         </td>
                         <td className={`whitespace-nowrap px-4 py-3 text-right font-mono font-bold ${neg ? 'text-red-700' : 'text-emerald-700'}`}>
-                          {neg ? '-' : '+'} {money(Math.abs(t.amount))}
+                          {neg ? '-' : '+'} {money(Math.abs(t.amount), t.currency)}
+                          {t.currency !== DEFAULT_CURRENCY && <div className="font-sans text-xs font-medium text-slate-400">{t.currency}</div>}
                           {zero && <div className="font-sans text-xs font-semibold text-amber-700">Monto en cero · revisar</div>}
                         </td>
                         <td className="px-4 py-3">
@@ -281,22 +283,23 @@ function GridPagination({ page, totalPages, shown, limit, onPage, onLimit }: {
 }
 
 function DepositDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ userId: '', amount: '', comment: '', description: '', expiresAt: '', isRefund: false })
+  const [f, setF] = useState({ userId: '', amount: '', comment: '', description: '', expiresAt: '', isRefund: false, currency: DEFAULT_CURRENCY as Currency })
   const m = useMutation({
-    mutationFn: () => depositByExternalId({ userId: Number(f.userId), amount: Number(f.amount), comment: f.comment, description: f.description || undefined, expiresAt: toIso(f.expiresAt), isRefund: f.isRefund }),
+    mutationFn: () => depositByExternalId({ userId: Number(f.userId), amount: Number(f.amount), comment: f.comment, description: f.description || undefined, expiresAt: toIso(f.expiresAt), isRefund: f.isRefund, currency: f.currency }),
     onSuccess: onDone,
   })
   return (
     <Modal title="Depositar" onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate() }}>
         <Field label="ID de usuario"><Input type="number" required value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })} /></Field>
+        <CurrencySelect value={f.currency} onChange={(currency) => setF({ ...f, currency })} />
         <Field label="Monto"><Input type="number" step="0.01" min="0.01" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
         <Field label="Comentario"><Textarea rows={2} required value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
         <Field label="Descripción (opcional)"><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <Field label="Expira (opcional)"><Input type="datetime-local" value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.isRefund} onChange={(e) => setF({ ...f, isRefund: e.target.checked })} /> Es reembolso (REFUND)</label>
         <ErrorBox error={m.error} />
-        {m.data && <SuccessBox>Depósito exitoso. Nuevo saldo: <b>{money(m.data.balance)}</b></SuccessBox>}
+        {m.data && <SuccessBox>Depósito exitoso. Nuevo saldo: <b>{money(m.data.balance, m.data.currency)}</b></SuccessBox>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cerrar</Button>
           <Button type="submit" disabled={m.isPending}>{m.isPending ? 'Procesando…' : 'Depositar'}</Button>
@@ -307,7 +310,7 @@ function DepositDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
 }
 
 function WithdrawDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ userId: '', amount: '', bookingId: '', creditType: 'PROMOTIONAL_CREDIT' as WalletCreditType, description: '' })
+  const [f, setF] = useState({ userId: '', amount: '', bookingId: '', creditType: 'PROMOTIONAL_CREDIT' as WalletCreditType, description: '', currency: DEFAULT_CURRENCY as Currency })
   const [search, setSearch] = useState('')
   const userId = toInt(f.userId)
   const recent = useQuery({ queryKey: ['bookings-recent'], queryFn: () => getRecentBookings(50) })
@@ -315,13 +318,14 @@ function WithdrawDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
   const all = search ? (found.data ?? []) : (recent.data ?? [])
   const suggestions = userId ? all.filter((b) => b.user_id === userId) : all
   const m = useMutation({
-    mutationFn: () => withdrawByExternalId({ userId: Number(f.userId), amount: Number(f.amount), referenceId: f.bookingId, referenceType: 'BOOKING', creditType: f.creditType, description: f.description || undefined }),
+    mutationFn: () => withdrawByExternalId({ userId: Number(f.userId), amount: Number(f.amount), referenceId: f.bookingId, referenceType: 'BOOKING', creditType: f.creditType, description: f.description || undefined, currency: f.currency }),
     onSuccess: onDone,
   })
   return (
     <Modal title="Retirar" onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate() }}>
         <Field label="ID de usuario"><Input type="number" required value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })} /></Field>
+        <CurrencySelect value={f.currency} onChange={(currency) => setF({ ...f, currency })} />
         <Field label="Monto"><Input type="number" step="0.01" min="0.01" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
         <Field label="Tipo de crédito">
           <Select value={f.creditType} onChange={(e) => setF({ ...f, creditType: e.target.value as WalletCreditType })}>
@@ -340,7 +344,7 @@ function WithdrawDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
         </Field>
         <Field label="Descripción (opcional)"><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <ErrorBox error={m.error} />
-        {m.data && <SuccessBox>Retiro exitoso. Nuevo saldo: <b>{money(m.data.balance)}</b></SuccessBox>}
+        {m.data && <SuccessBox>Retiro exitoso. Nuevo saldo: <b>{money(m.data.balance, m.data.currency)}</b></SuccessBox>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cerrar</Button>
           <Button type="submit" variant="danger" disabled={m.isPending}>{m.isPending ? 'Procesando…' : 'Retirar'}</Button>
@@ -352,11 +356,11 @@ function WithdrawDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
 
 function BulkDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [mode, setMode] = useState<'segment' | 'users'>('segment')
-  const [f, setF] = useState({ amount: '', expiresAt: '', campaignName: '', description: '', segmentId: '', userIds: '' })
+  const [f, setF] = useState({ amount: '', expiresAt: '', campaignName: '', description: '', segmentId: '', userIds: '', currency: DEFAULT_CURRENCY as Currency })
   const segs = useQuery({ queryKey: ['segments'], queryFn: getPromotionalSegments })
   const m = useMutation({
     mutationFn: () => assignBulkPromotionalCredits({
-      amount: Number(f.amount), expiresAt: toIso(f.expiresAt)!, campaignName: f.campaignName, description: f.description || undefined,
+      amount: Number(f.amount), expiresAt: toIso(f.expiresAt)!, campaignName: f.campaignName, description: f.description || undefined, currency: f.currency,
       ...(mode === 'segment' ? { segmentId: f.segmentId } : { userIds: f.userIds.split(/[\s,;]+/).filter(Boolean).map(Number) }),
     }),
     onSuccess: onDone,
@@ -364,7 +368,8 @@ function BulkDialog({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   return (
     <Modal title="Asignar créditos promocionales" onClose={onClose} wide>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate() }}>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
+          <CurrencySelect value={f.currency} onChange={(currency) => setF({ ...f, currency })} />
           <Field label="Monto por usuario"><Input type="number" step="0.01" min="0.01" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
           <Field label="Expira"><Input type="datetime-local" required value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></Field>
         </div>
@@ -409,25 +414,28 @@ function BulkDialog({ onClose, onDone }: { onClose: () => void; onDone: () => vo
 function UserDialog({ onClose }: { onClose: () => void }) {
   const [input, setInput] = useState('')
   const [id, setId] = useState<number | null>(null)
-  const q = useQuery({ queryKey: ['breakdown', id], queryFn: () => getBalanceBreakdown(id!), enabled: id !== null })
+  const [currency, setCurrency] = useState<Currency>(DEFAULT_CURRENCY)
+  const q = useQuery({ queryKey: ['breakdown', id, currency], queryFn: () => getBalanceBreakdown(id!, currency), enabled: id !== null })
+  const c = q.data?.currency
   return (
     <Modal title="Saldo de usuario" onClose={onClose} wide>
       <form className="mb-4 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); setId(toInt(input) ?? null) }}>
         <Field label="ID de usuario" className="flex-1"><Input type="number" required value={input} onChange={(e) => setInput(e.target.value)} /></Field>
+        <CurrencySelect value={currency} onChange={setCurrency} />
         <Button type="submit">Consultar</Button>
       </form>
       {q.isLoading && <Spinner />}
       <ErrorBox error={q.error} />
       {q.data && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <StatCard label="Total" value={money(q.data.total)} />
-          <StatCard label="Giftcard" value={money(q.data.giftcard)} sub={`${q.data.activeGiftcards} activas`} />
-          <StatCard label="Crédito promo" value={money(q.data.credit)} sub={`${q.data.activePromotionalCredits} activos`} />
-          <StatCard label="Reembolso" value={money(q.data.refund)} />
-          <StatCard label="Reseñas" value={money(q.data.review)} />
-          <StatCard label="Depositado" value={money(q.data.totalDeposited)} />
-          <StatCard label="Reembolsado" value={money(q.data.totalRefunded)} />
-          <StatCard label="Retirado" value={money(q.data.totalWithdrawn)} />
+          <StatCard label="Total" value={money(q.data.total, c)} />
+          <StatCard label="Giftcard" value={money(q.data.giftcard, c)} sub={`${q.data.activeGiftcards} activas`} />
+          <StatCard label="Crédito promo" value={money(q.data.credit, c)} sub={`${q.data.activePromotionalCredits} activos`} />
+          <StatCard label="Reembolso" value={money(q.data.refund, c)} />
+          <StatCard label="Reseñas" value={money(q.data.review, c)} />
+          <StatCard label="Depositado" value={money(q.data.totalDeposited, c)} />
+          <StatCard label="Reembolsado" value={money(q.data.totalRefunded, c)} />
+          <StatCard label="Retirado" value={money(q.data.totalWithdrawn, c)} />
         </div>
       )}
     </Modal>
@@ -438,18 +446,19 @@ function TxDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useQuery({ queryKey: ['transaction', id], queryFn: () => getTransactionById(id) })
   const wallet = useQuery({ queryKey: ['wallet', q.data?.walletId], queryFn: () => getWalletById(q.data!.walletId), enabled: !!q.data?.walletId })
   const t = q.data
+  const c = t?.currency
   return (
     <Modal title="Detalle de transacción" onClose={onClose} wide>
       {q.isLoading ? <Spinner /> : q.error ? <ErrorBox error={q.error} /> : t && (
         <dl className="grid grid-cols-3 gap-y-2 text-sm">
           {([
-            ['ID', t.id], ['Tipo', t.type], ['Monto', money(t.amount)], ['Fecha', dateTime(t.createdAt)], ['Descripción', t.description],
+            ['ID', t.id], ['Tipo', t.type], ['Monto', money(t.amount, c)], ['Moneda', t.currency], ['Fecha', dateTime(t.createdAt)], ['Descripción', t.description],
             ['Usuario (externo)', t.externalUserId ?? '—'], ['Wallet', t.walletId],
-            ['Saldo wallet', money(wallet.data?.balance ?? t.walletBalance)], ['Booking', t.bookingId ?? '—'],
+            ['Saldo wallet', money(wallet.data?.balance ?? t.walletBalance, wallet.data?.currency ?? c)], ['Booking', t.bookingId ?? '—'],
             ['Código', t.redemptionCode ?? '—'], ['Comentario', t.comment ?? '—'], ['Expira', dateTime(t.expiresAt)],
             ...(t.promotionalCredit ? ([
-              ['Campaña', t.promotionalCredit.campaignName], ['Original', money(t.promotionalCredit.originalAmount)],
-              ['Usado', money(t.promotionalCredit.usedAmount)], ['Disponible', money(t.promotionalCredit.availableAmount)],
+              ['Campaña', t.promotionalCredit.campaignName], ['Original', money(t.promotionalCredit.originalAmount, c)],
+              ['Usado', money(t.promotionalCredit.usedAmount, c)], ['Disponible', money(t.promotionalCredit.availableAmount, c)],
               ['Expira crédito', dateTime(t.promotionalCredit.expiresAt)], ['Expirado', t.promotionalCredit.isExpired ? 'Sí' : 'No'],
             ] as [string, React.ReactNode][]) : []),
           ] as [string, React.ReactNode][]).map(([k, v]) => (

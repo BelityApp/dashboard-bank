@@ -35,6 +35,8 @@ export interface RedemptionCode {
   redeemedByExternalId: number | null
   comment: string | null
   createdBy: number | null
+  /** Moneda del código; se canjea en el monedero de esa moneda. */
+  currency: string
 }
 
 export interface RedemptionCodeFilters {
@@ -55,9 +57,11 @@ export interface Wallet {
   userId: string
   userName?: string
   userLastname?: string
+  currency: string
 }
 
 export interface BalanceBreakdown {
+  currency: string
   total: number
   giftcard: number
   credit: number
@@ -115,6 +119,8 @@ export interface Transaction {
   comment: string | null
   expiresAt: string | null
   promotionalCredit: PromotionalCredit | null
+  /** Moneda del monedero de la transacción (PEN si la respuesta no la trae). */
+  currency: string
 }
 
 export interface TransactionFilters {
@@ -189,6 +195,7 @@ export interface Reward {
   referredId: number
   rewardType: 'REFERRER_REWARD' | 'REFERRED_REWARD'
   rewardValue: number
+  currency: string
   status: 'PENDING' | 'APPLIED' | 'EXPIRED'
   createdAt: string
   expiresAt: string | null
@@ -197,6 +204,7 @@ export interface Reward {
 
 export interface ReferralConfig {
   id: string
+  currency: string
   referrerRewardValue: number
   referredRewardValue: number
   referralExpirationDays: number
@@ -211,7 +219,34 @@ export interface ReferralConfig {
 }
 
 export type ReferralConfigUpdate = Partial<
-  Omit<ReferralConfig, 'id' | 'createdAt' | 'updatedAt'>
+  Omit<ReferralConfig, 'id' | 'currency' | 'createdAt' | 'updatedAt'>
+>
+
+// ---------- Credit rules (bienvenida y fidelidad por moneda) ----------
+export interface CreditRule {
+  id: string | null
+  currency: string
+  countryCode: string | null
+  welcomeAmount: number
+  welcomeExpirationDays: number
+  loyaltyAmount: number
+  loyaltyEveryBookings: number
+  loyaltyExpirationDays: number
+  isActive: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export type CreditRuleUpdate = Partial<
+  Pick<
+    CreditRule,
+    | 'welcomeAmount'
+    | 'welcomeExpirationDays'
+    | 'loyaltyAmount'
+    | 'loyaltyEveryBookings'
+    | 'loyaltyExpirationDays'
+    | 'isActive'
+  >
 >
 
 // ---------- Beliter referrals ----------

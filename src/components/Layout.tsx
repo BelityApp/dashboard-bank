@@ -7,6 +7,7 @@ const groups = [
     items: [
       { to: '/giftcards', label: 'Giftcards' },
       { to: '/transactions', label: 'Transacciones' },
+      { to: '/credit-rules', label: 'Reglas de créditos' },
     ],
   },
   {
