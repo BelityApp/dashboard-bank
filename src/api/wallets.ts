@@ -43,6 +43,8 @@ export async function depositByExternalId(p: {
         b.toLowerCase().includes('user')
           ? 'Usuario no encontrado. Revisa el ID.'
           : 'Datos inválidos. Revisa los campos.',
+      // Clienta excluida de créditos (lista o bandera roja/amarilla)
+      422: (b) => mensajeExclusionCreditos(b),
     },
   })
   return mapWallet(j)
@@ -129,3 +131,20 @@ export const assignBulkPromotionalCredits = (p: {
 // GET /wallets/admin/promotional-segments
 export const getPromotionalSegments = () =>
   request<PromotionalSegment[]>('/wallets/admin/promotional-segments')
+
+/** Mensaje en español de ms-bank cuando la clienta está excluida de créditos (HTTP 422). */
+export function mensajeExclusionCreditos(body: string): string {
+  const porDefecto =
+    'No se puede asignar este crédito: la clienta está excluida de créditos. ' +
+    'Solo puede recibir créditos del programa de referidos o por calificación y reseñas. ' +
+    'Las devoluciones y las gift cards sí están permitidas.'
+  try {
+    const j = JSON.parse(body)
+    const m = j?.message
+    if (typeof m === 'string' && m.trim()) return m
+    if (Array.isArray(m) && m.length) return m.join(' ')
+  } catch {
+    // cuerpo no JSON
+  }
+  return porDefecto
+}
