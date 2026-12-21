@@ -25,6 +25,7 @@ export async function depositByExternalId(p: {
   userId: number
   comment: string
   isRefund: boolean
+  isCompensation?: boolean
   description?: string
   expiresAt?: string
 }) {
@@ -35,6 +36,7 @@ export async function depositByExternalId(p: {
       userId: p.userId,
       comment: p.comment,
       type: p.isRefund ? 'REFUND' : 'DEPOSIT',
+      ...(p.isCompensation && !p.isRefund ? { isCompensation: true } : {}),
       ...(p.description ? { description: p.description } : {}),
       ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}),
     },
@@ -137,7 +139,8 @@ export function mensajeExclusionCreditos(body: string): string {
   const porDefecto =
     'No se puede asignar este crédito: la clienta está excluida de créditos. ' +
     'Solo puede recibir créditos del programa de referidos o por calificación y reseñas. ' +
-    'Las devoluciones y las gift cards sí están permitidas.'
+    'Las compensaciones sí están permitidas: para eso marca «Es compensación». ' +
+    'Las devoluciones y las gift cards también están permitidas.'
   try {
     const j = JSON.parse(body)
     const m = j?.message
