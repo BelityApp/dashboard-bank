@@ -281,9 +281,9 @@ function GridPagination({ page, totalPages, shown, limit, onPage, onLimit }: {
 }
 
 function DepositDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ userId: '', amount: '', comment: '', description: '', expiresAt: '', isRefund: false })
+  const [f, setF] = useState({ userId: '', amount: '', comment: '', description: '', expiresAt: '', isRefund: false, isCompensation: false })
   const m = useMutation({
-    mutationFn: () => depositByExternalId({ userId: Number(f.userId), amount: Number(f.amount), comment: f.comment, description: f.description || undefined, expiresAt: toIso(f.expiresAt), isRefund: f.isRefund }),
+    mutationFn: () => depositByExternalId({ userId: Number(f.userId), amount: Number(f.amount), comment: f.comment, description: f.description || undefined, expiresAt: toIso(f.expiresAt), isRefund: f.isRefund, isCompensation: f.isCompensation && !f.isRefund }),
     onSuccess: onDone,
   })
   return (
@@ -294,7 +294,8 @@ function DepositDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
         <Field label="Comentario"><Textarea rows={2} required value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
         <Field label="Descripción (opcional)"><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <Field label="Expira (opcional)"><Input type="datetime-local" value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></Field>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.isRefund} onChange={(e) => setF({ ...f, isRefund: e.target.checked })} /> Es reembolso (REFUND)</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.isRefund} onChange={(e) => setF({ ...f, isRefund: e.target.checked, isCompensation: e.target.checked ? false : f.isCompensation })} /> Es reembolso (REFUND)</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.isCompensation} disabled={f.isRefund} onChange={(e) => setF({ ...f, isCompensation: e.target.checked })} /> Es compensación (permitida para clientas excluidas)</label>
         <ErrorBox error={m.error} />
         {m.data && <SuccessBox>Depósito exitoso. Nuevo saldo: <b>{money(m.data.balance)}</b></SuccessBox>}
         <div className="flex justify-end gap-2">
